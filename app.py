@@ -5,19 +5,28 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret")
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",  # set to 1 on HTTPS hosts
+)
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def db():
-    return pymysql.connect(
+    kw = dict(
         host=os.environ.get("DB_HOST", "localhost"),
+        port=int(os.environ.get("DB_PORT", "3306")),
         user=os.environ.get("DB_USER", "root"),
         password=os.environ.get("DB_PASSWORD", ""),
         database=os.environ.get("DB_NAME", "outr_mca"),
         cursorclass=pymysql.cursors.DictCursor,
         autocommit=True,
     )
+    ca = os.environ.get("DB_SSL_CA")  # needed by cloud databases such as TiDB
+    if ca:
+        kw.update(ssl_ca=ca, ssl_verify_cert=True, ssl_verify_identity=True)
+    return pymysql.connect(**kw)
 
 
 def err(msg, code=400):
